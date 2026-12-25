@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F5F3EE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="نظام كورنود">
+<meta name="description" content="نظام تشغيل كورنود: لوحة اليوم، سجل العملاء، وخطط العملاء.">
+<title>نظام كورنود</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="نظام كورنود">
+<style>
+/* نظام كورنود — تنسيق */
+*{box-sizing:border-box}
+:root{
+  --bg:#F5F3EE; --surface:#FFFFFF; --ink:#1B1A17; --muted:#78736A;
+  --line:#E7E2D8; --line2:#F1EDE5;
+  --accent:#1E5B48; --accent-soft:#E6EFEA; --accent-ink:#123A2E;
+  --amber:#8F5B10; --amber-soft:#F7EEDD;
+  --red:#9C3B2E; --red-soft:#F8E9E6;
+  --blue:#2C4A73; --blue-soft:#E8EDF5;
+  --r:18px;
+  --shadow:0 1px 2px rgba(27,26,23,.04), 0 10px 26px rgba(27,26,23,.045);
+}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Segoe UI",Tahoma,"Noto Kufi Arabic",sans-serif;
+  background:var(--bg);color:var(--ink);font-size:17px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;
+}
+button{font:inherit;color:inherit}
+[hidden]{display:none !important}
+#app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+main{flex:1;width:100%;max-width:820px;margin:0 auto;padding:18px 16px calc(92px + env(safe-area-inset-bottom))}
+
+/* ---------- الهيدر ---------- */
+.topbar{display:flex;align-items:flex-start;gap:12px;margin:6px 0 18px}
+.topbar .grow{flex:1;min-width:0}
+.topbar h1{font-size:26px;line-height:1.25;margin:0;letter-spacing:-.2px}
+.topbar .sub{margin:5px 0 0;color:var(--muted);font-size:14px}
+.iconbtn{width:46px;height:46px;flex:0 0 auto;border-radius:14px;border:1px solid var(--line);background:var(--surface);
+  display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.iconbtn:active{background:var(--line2)}
+
+/* ---------- أزرار ---------- */
+.btn{appearance:none;border:0;background:var(--accent);color:#fff;font-weight:600;font-size:16px;
+  padding:14px 18px;border-radius:14px;min-height:50px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  cursor:pointer;-webkit-tap-highlight-color:transparent}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{background:var(--surface);color:var(--accent);border:1px solid var(--line)}
+.btn.soft{background:var(--accent-soft);color:var(--accent-ink)}
+.btn.danger{background:var(--red-soft);color:var(--red)}
+.btn.block{width:100%}
+.btn.sm{min-height:42px;padding:10px 14px;font-size:15px;border-radius:12px}
+
+/* ---------- كروت ---------- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+.card.pad{padding:16px}
+.group{margin:0 0 20px}
+.group-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 4px 9px}
+.group-head h2{font-size:14.5px;font-weight:600;color:var(--muted);margin:0}
+.sec-title{font-size:13px;font-weight:600;color:var(--muted);margin:22px 4px 9px}
+
+/* ---------- مهمة ---------- */
+.task{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line2)}
+.task:last-child{border-bottom:0}
+.check{flex:0 0 auto;width:30px;height:30px;margin-top:1px;border-radius:50%;border:1.6px solid #CFC8BB;background:#fff;
+  display:grid;place-items:center;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.check svg{width:16px;height:16px;opacity:0;transition:opacity .12s}
+.check[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+.check[aria-pressed="true"] svg{opacity:1}
+.task-body{flex:1;min-width:0;cursor:pointer}
+.task-title{font-size:16.5px;line-height:1.4;word-wrap:break-word}
+.task.done .task-title{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
+.task-meta{font-size:13.5px;color:var(--muted);margin-top:3px}
+.task-date{font-size:13px;color:var(--muted);font-weight:600;margin-inline-end:6px}
+.task-when{font-size:12.5px;color:var(--muted);margin-bottom:2px}
+
+/* ---------- حالة فاضية ---------- */
+.empty{text-align:center;padding:38px 22px;color:var(--muted)}
+.empty .big{font-size:17px;color:var(--ink);font-weight:600;margin-bottom:6px}
+.empty p{margin:0 0 18px;font-size:14.5px;line-height:1.6}
+
+/* ---------- لوحة اليوم ---------- */
+.fri{background:linear-gradient(180deg,#FFFDF8,#FBF6EA);border:1px solid #EADFC6;border-radius:var(--r);
+  padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
+.fri h2{margin:0 0 4px;font-size:17px}
+.fri p{margin:0 0 12px;font-size:14.5px;color:#6B6047;line-height:1.6}
+
+.summary{padding:16px;margin-bottom:18px}
+.summary-top{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.summary .lbl{font-size:13px;color:var(--muted)}
+.summary .val{font-size:22px;font-weight:700;letter-spacing:-.3px}
+.summary-empty{font-size:15.5px;color:var(--muted);margin-top:2px}
+.bar{flex:1;max-width:190px;height:8px;border-radius:99px;background:var(--line2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.summary details{margin-top:12px;border-top:1px solid var(--line2);padding-top:10px}
+.summary summary{font-size:14px;color:var(--accent);cursor:pointer;font-weight:600;list-style:none}
+.summary summary::-webkit-details-marker{display:none}
+.sum-row{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;padding:7px 0;border-bottom:1px solid var(--line2)}
+.sum-row:last-child{border-bottom:0}
+.sum-row .n{color:var(--muted)}
+
+/* ---------- عميل ---------- */
+.client{display:block;padding:16px;border-bottom:1px solid var(--line2);cursor:pointer;text-align:start;width:100%;background:none;border-inline:0;border-top:0}
+.client:last-child{border-bottom:0}
+.client:active{background:var(--line2)}
+.client-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.client-name{font-size:17px;font-weight:600}
+.client-sub{font-size:13.5px;color:var(--muted);margin-top:3px}
+.client-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;align-items:center}
+
+/* ---------- بادجات ---------- */
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:99px;
+  background:var(--line2);color:var(--muted);white-space:nowrap}
+.pill.green{background:var(--accent-soft);color:var(--accent-ink)}
+.pill.amber{background:var(--amber-soft);color:var(--amber)}
+.pill.blue{background:var(--blue-soft);color:var(--blue)}
+.pill.red{background:var(--red-soft);color:var(--red)}
+.pill.line{background:transparent;border:1px solid var(--line)}
+
+/* ---------- اختيار أسبوع/شهر ---------- */
+.picker{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);
+  border-radius:16px;padding:7px;margin-bottom:14px;box-shadow:var(--shadow)}
+.picker .label{flex:1;text-align:center;font-weight:600;font-size:15px;line-height:1.35}
+.picker .label small{display:block;font-weight:400;font-size:12.5px;color:var(--muted);margin-top:2px}
+
+/* ---------- شرائح العملاء ---------- */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;margin-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:10px 16px;
+  font-size:14.5px;font-weight:600;color:var(--muted);cursor:pointer;min-height:44px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ---------- أسبوع داخل الخطة ---------- */
+.weekcard{margin-bottom:14px}
+.week-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line2)}
+.week-head b{font-size:14.5px;font-weight:600}
+.week-foot{padding:10px 12px;border-top:1px solid var(--line2)}
+.week-empty{padding:14px 16px;color:var(--muted);font-size:14px}
+
+/* ---------- الإعدادات ---------- */
+.pkg{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line2)}
+.pkg:last-child{border-bottom:0}
+.pkg .name{flex:1}
+.pkg .price{width:118px}
+.pkg-head{display:flex;gap:10px;font-size:12.5px;color:var(--muted);padding-bottom:7px;border-bottom:1px solid var(--line2);margin-bottom:2px}
+.pkg-head .name{flex:1}
+.pkg-head .price{width:118px}
+.note{font-size:13.5px;color:var(--muted);line-height:1.6;margin:10px 0 0}
+.hint{font-size:13px;color:var(--muted);margin-top:6px}
+
+/* ---------- فورم ---------- */
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13.5px;color:var(--muted);margin-bottom:6px}
+.input,select,textarea{width:100%;font-family:inherit;font-size:16px;padding:13px 14px;border:1px solid var(--line);
+  border-radius:13px;background:#FDFCFA;color:var(--ink);appearance:none}
+select{background-image:none;padding-left:38px}
+.selwrap{position:relative}
+.selwrap .chev{position:absolute;left:15px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
+.week-mini{background:transparent;border:1px dashed var(--line);border-radius:14px;padding:9px 15px;font-size:13px;color:var(--muted);margin-bottom:10px}
+textarea{min-height:84px;resize:vertical;line-height:1.55}
+.row2{display:flex;gap:10px}
+.row2>*{flex:1;min-width:0}
+
+/* ---------- الشيت ---------- */
+.sheet-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(20,19,17,.38);backdrop-filter:blur(2px)}
+.sheet-wrap[hidden]{display:none}
+.sheet{background:var(--surface);width:100%;max-width:560px;border-radius:24px 24px 0 0;
+  padding:10px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;box-shadow:0 -8px 40px rgba(0,0,0,.16)}
+.grab{width:44px;height:4px;border-radius:99px;background:var(--line);margin:6px auto 14px}
+.sheet h3{margin:0 0 4px;font-size:20px}
+.sheet .sheet-sub{margin:0 0 16px;font-size:14px;color:var(--muted)}
+.sheet-actions{display:flex;gap:10px;margin-top:6px;position:sticky;bottom:0;background:var(--surface);
+  padding:10px 0 2px;box-shadow:0 -10px 16px -14px rgba(0,0,0,.22)}
+#sheetBody{padding-bottom:66px}
+.sheet-actions .btn{flex:1}
+.sheet-actions .btn.danger{flex:0 0 auto;padding-inline:16px}
+
+/* ---------- توست ---------- */
+.toast{position:fixed;inset-inline:0;bottom:calc(96px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:70;pointer-events:none}
+.toast[hidden]{display:none}
+.toast span{background:#26241F;color:#fff;font-size:14.5px;padding:11px 18px;border-radius:99px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+
+/* ---------- التنقل ---------- */
+.nav{position:fixed;inset-inline:0;bottom:0;z-index:40;display:flex;gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));
+  background:rgba(255,255,255,.94);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.nav button{flex:1;background:none;border:0;font-size:11.5px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;
+  align-items:center;gap:4px;padding:8px 2px;border-radius:14px;min-height:58px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nav button svg{width:22px;height:22px}
+.nav button.active{color:var(--accent);background:var(--accent-soft)}
+.side{display:none}
+
+/* ---------- تابلت / سطح المكتب ---------- */
+@media (min-width:900px){
+  #app{flex-direction:row}
+  .side{display:flex;flex-direction:column;gap:6px;width:244px;flex:0 0 244px;
+    background:var(--surface);border-inline-end:1px solid var(--line);padding:22px 14px;position:sticky;top:0;height:100vh;height:100dvh}
+  .side .brand{font-size:17px;font-weight:700;padding:6px 12px 18px;letter-spacing:-.2px}
+  .side .brand small{display:block;font-weight:400;font-size:12.5px;color:var(--muted);margin-top:2px}
+  .side button{display:flex;align-items:center;gap:11px;background:none;border:0;padding:12px;border-radius:13px;
+    font-size:15.5px;font-weight:600;color:var(--muted);cursor:pointer;text-align:start}
+  .side button svg{width:21px;height:21px}
+  .side button.active{background:var(--accent-soft);color:var(--accent)}
+  .side button:hover:not(.active){background:var(--line2)}
+  .nav{display:none}
+  main{max-width:860px;padding:30px 34px 56px}
+  .topbar h1{font-size:29px}
+  .toast{bottom:32px}
+}
+@media (min-width:900px){
+  .sheet-wrap{align-items:center}
+  .sheet{border-radius:24px;max-height:86vh}
+}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <aside class="side" id="side" aria-label="التنقل"></aside>
+  <main id="main" role="main"></main>
+  <nav class="nav" id="nav" aria-label="التنقل"></nav>
+</div>
+
+<div class="sheet-wrap" id="sheet" hidden>
+  <form class="sheet" id="sheetForm" novalidate>
+    <div class="grab"></div>
+    <h3 id="sheetTitle"></h3>
+    <p class="sheet-sub" id="sheetSub"></p>
+    <div id="sheetBody"></div>
+    <div class="sheet-actions">
+      <button type="submit" class="btn" id="sheetSave">حفظ</button>
+      <button type="button" class="btn danger" id="sheetDelete" hidden>حذف</button>
+      <button type="button" class="btn ghost" id="sheetCancel">إلغاء</button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" hidden><span></span></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= ثوابت ================= */
+  var KEY = 'kornod-os-v1';
+  var DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var GROUPS = ['مبيعات مباشرة', 'أكل ومطاعم', 'خدمات شخصية', 'تعليم'];
+  var STATUSES = ['بروسبكت', 'عرض', 'متعاقد', 'شغال', 'متوقف'];
+  var STATUS_CLASS = { 'بروسبكت': '', 'عرض': 'amber', 'متعاقد': 'blue', 'شغال': 'green', 'متوقف': 'red' };
+
+  var ICON = {
+    today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/><path d="M8.5 14.5h3"/></svg>',
+    clients: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 20c0-3.4 2.8-5.6 6.2-5.6s6.2 2.2 6.2 5.6"/><path d="M16.6 5.2a3 3 0 010 5.7"/><path d="M18.2 20c0-2.4-.8-4-2.3-4.9"/></svg>',
+    plans: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M7.5 9h9M7.5 13h9M7.5 17h5"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 7h17M3.5 12h17M3.5 17h17"/><circle cx="9" cy="7" r="2.5" fill="#fff"/><circle cx="15.5" cy="12" r="2.5" fill="#fff"/><circle cx="8" cy="17" r="2.5" fill="#fff"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    right: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    left: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+    back: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>'
+  };
+
+  /* ================= أدوات ================= */
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var esc = function (v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var uid = function () { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); };
+
+  function ymd(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function pd(s) { var p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  function todayDate() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+  function addDays(d, n) { var c = new Date(d.getFullYear(), d.getMonth(), d.getDate()); c.setDate(c.getDate() + n); return c; }
+  function startOfWeek(d) { var c = new Date(d.getFullYear(), d.getMonth(), d.getDate()); c.setDate(c.getDate() - ((c.getDay() + 1) % 7)); return c; }
+  function weekEnd(ws) { return addDays(pd(ws), 5); }
+  function isFriday(d) { return d.getDay() === 5; }
+  function fmtDay(s) { var d = pd(s); return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+  function fmtShort(s) { var d = pd(s); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+  function weekLabel(ws) {
+    var a = pd(ws), b = weekEnd(ws);
+    return 'السبت ' + a.getDate() + ' ' + MONTHS[a.getMonth()] + ' – الخميس ' + b.getDate() + ' ' + MONTHS[b.getMonth()];
+  }
+  function money(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function pct(a, b) { return b ? Math.round((a / b) * 100) : 0; }
+
+  /* ================= البيانات ================= */
+  function defaults() {
+    return {
+      v: 1,
+      settings: {
+        currency: 'ج.م',
+        packages: [
+          { id: 'starter', name: 'Starter', price: 3900 },
+          { id: 'growth', name: 'Growth', price: 6900, unconfirmed: true },
+          { id: 'premium', name: 'Premium', price: 9900 },
+          { id: 'elite', name: 'Elite', price: 12900 }
+        ]
+      },
+      clients: [],
+      items: []
+    };
+  }
+  function load() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(KEY));
+      if (raw && raw.v === 1) {
+        var base = defaults();
+        base.settings = raw.settings && raw.settings.packages ? raw.settings : base.settings;
+        base.clients = Array.isArray(raw.clients) ? raw.clients : [];
+        base.items = Array.isArray(raw.items) ? raw.items : [];
+        return base;
+      }
+    } catch (e) { /* تجاهل */ }
+    return defaults();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('مقدرتش أحفظ — المساحة في المتصفح مليانة'); } }
+
+  var db = load();
+  var ui = { month: null, clientId: null };
+
+  var main = $('#main'), nav = $('#nav'), side = $('#side');
+
+  /* ================= مساعدات عرض ================= */
+  function clientById(id) { for (var i = 0; i < db.clients.length; i++) if (db.clients[i].id === id) return db.clients[i]; return null; }
+  function itemsOf(clientId) { return db.items.filter(function (i) { return i.clientId === clientId; }); }
+  function itemsInRange(from, to) { return db.items.filter(function (i) { return i.date >= from && i.date <= to; }); }
+  function pkgName(c) {
+    if (!c || !c.packageId) return 'مشروع منفرد';
+    for (var i = 0; i < db.settings.packages.length; i++) if (db.settings.packages[i].id === c.packageId) return db.settings.packages[i].name;
+    return 'مشروع منفرد';
+  }
+  function cur() { return db.settings.currency || 'ج.م'; }
+
+  function taskRow(it, showDate) {
+    var done = !!it.done;
+    var dateLine = showDate ? '<div class="task-when">' + esc(fmtDay(it.date)) + '</div>' : '';
+    return '<div class="task' + (done ? ' done' : '') + '" data-id="' + it.id + '">' +
+      '<button class="check" data-act="toggle" data-id="' + it.id + '" aria-pressed="' + done + '" aria-label="اتعمل">' + ICON.check + '</button>' +
+      '<div class="task-body" data-act="edit-item" data-id="' + it.id + '">' + dateLine +
+      '<div class="task-title">' + esc(it.task) + '</div>' +
+      (it.output ? '<div class="task-meta">المخرج: ' + esc(it.output) + '</div>' : '') +
+      '</div></div>';
+  }
+
+  function topbar(title, sub, opts) {
+    opts = opts || {};
+    var inner = '<div class="grow"><h1>' + esc(title) + '</h1>' +
+      (sub ? '<p class="sub">' + esc(sub) + '</p>' : '') + '</div>';
+    if (opts.back) {
+      return '<div class="topbar"><button class="iconbtn" data-act="back" aria-label="رجوع">' + ICON.back + '</button>' + inner + '</div>';
+    }
+    return '<div class="topbar">' + inner +
+      '<button class="iconbtn" data-act="settings" aria-label="الإعدادات">' + ICON.gear + '</button></div>';
+  }
+
+  /* ================= الشاشات ================= */
+  function screenToday() {
+    var t = todayDate(), ts = ymd(t);
+    var ws = ymd(startOfWeek(t)), we = ymd(weekEnd(ws));
+    var fri = isFriday(t);
+
+    var todayItems = db.items.filter(function (i) { return i.date === ts; });
+    var lateItems = db.items.filter(function (i) { return i.date < ts && i.date >= ws && !i.done; });
+    var weekItems = itemsInRange(ws, we);
+    var weekDone = weekItems.filter(function (i) { return i.done; }).length;
+
+    var html = topbar('لوحة اليوم', fmtDay(ts));
+
+    if (fri) {
+      html += '<div class="fri"><h2>النهارده الجمعة</h2>' +
+        '<p>يوم المراجعة. شوف اللي اتنفذ واللي لأ، وبعدين حدّد خطة الأسبوع اللي جاي من شاشة الخطط.</p>' +
+        '<button class="btn sm" data-act="open-summary">شوف ملخص الأسبوع</button></div>';
+    }
+
+    /* ملخص الأسبوع */
+    var summaryInner;
+    if (weekItems.length) {
+      summaryInner = '<div class="summary-top"><div><div class="lbl">اتعمل في الأسبوع ' + esc(fmtShort(ws)) + ' – ' + esc(fmtShort(we)) + '</div>' +
+        '<div class="val">' + weekDone + ' من ' + weekItems.length + '</div></div>' +
+        '<div class="bar"><i style="width:' + pct(weekDone, weekItems.length) + '%"></i></div></div>' +
+        '<details id="sumDetails"><summary>التفاصيل لكل عميل</summary>' + summaryRows(ws, we) + '</details>';
+    } else {
+      summaryInner = '<div class="lbl">الأسبوع ' + esc(fmtShort(ws)) + ' – ' + esc(fmtShort(we)) + '</div>' +
+        '<div class="summary-empty">مفيش مهام متسجلة الأسبوع ده</div>' +
+        '<div style="margin-top:12px"><button class="btn ghost sm" data-act="go" data-route="plans">افتح الخطط</button></div>';
+    }
+    html += '<div class="card summary" id="summary">' + summaryInner + '</div>';
+
+    /* مهام النهارده */
+    if (!todayItems.length) {
+      html += '<div class="card empty"><div class="big">مفيش حاجة عليك النهارده</div>' +
+        '<p>' + (db.clients.length ? 'أضف مهمة للنهارده، أو راجع خطة الأسبوع في شاشة الخطط.' : 'ابدأ بإضافة عميل، وبعدها خطة أسبوعه.') + '</p>' +
+        '<button class="btn" data-act="add-item">' + ICON.plus + ' أضف مهمة</button></div>';
+    } else {
+      html += '<div class="sec-title">شغل النهارده · ' + todayItems.length + '</div>';
+      html += '<div class="card">' + groupByClient(todayItems, false) + '</div>';
+    }
+
+    if (lateItems.length) {
+      html += '<div class="sec-title">فايت من الأسبوع · ' + lateItems.length + '</div>';
+      html += '<div class="card">' + groupByClient(lateItems, true) + '</div>';
+    }
+
+    if (todayItems.length) {
+      html += '<button class="btn ghost block" style="margin-top:18px" data-act="add-item">' + ICON.plus + ' أضف مهمة</button>';
+    }
+    return html;
+  }
+
+  function groupByClient(items, showDate) {
+    var order = [], map = {};
+    items.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (it) {
+      if (!map[it.clientId]) { map[it.clientId] = []; order.push(it.clientId); }
+      map[it.clientId].push(it);
+    });
+    return order.map(function (cid) {
+      var c = clientById(cid);
+      var name = c ? c.name : 'بدون عميل';
+      var rows = map[cid].map(function (it) { return taskRow(it, showDate); }).join('');
+      return '<div class="group-head" style="padding:12px 16px 0;margin:0"><h2>' + esc(name) + '</h2>' +
+        '<span class="pill line">' + map[cid].filter(function (i) { return i.done; }).length + '/' + map[cid].length + '</span></div>' + rows;
+    }).join('');
+  }
+
+  function summaryRows(ws, we) {
+    var weekItems = itemsInRange(ws, we);
+    if (!weekItems.length) return '<div class="sum-row"><span class="n">مفيش مهام متسجلة في الأسبوع ده.</span></div>';
+    var rows = [];
+    db.clients.forEach(function (c) {
+      var mine = weekItems.filter(function (i) { return i.clientId === c.id; });
+      if (!mine.length) return;
+      var d = mine.filter(function (i) { return i.done; }).length;
+      rows.push('<div class="sum-row"><span>' + esc(c.name) + '</span><span class="n">' + d + ' من ' + mine.length + '</span></div>');
+    });
+    var orphans = weekItems.filter(function (i) { return !clientById(i.clientId); });
+    if (orphans.length) {
+      var od = orphans.filter(function (i) { return i.done; }).length;
+      rows.push('<div class="sum-row"><span>بدون عميل</span><span class="n">' + od + ' من ' + orphans.length + '</span></div>');
+    }
+    return rows.join('') || '<div class="sum-row"><span class="n">مفيش مهام متسجلة.</span></div>';
+  }
+
+  function screenClients() {
+    var html = topbar('العملاء', db.clients.length ? db.clients.length + ' عميل في السجل' : 'سجل العملاء');
+    if (!db.clients.length) {
+      html += '<div class="card empty"><div class="big">مفيش عملاء لسه</div>' +
+        '<p>أول ما تضيف عميل، هتقدر تسجّل باقته وسعره وتحط له خطة أسبوعية.</p>' +
+        '<button class="btn" data-act="add-client">' + ICON.plus + ' أضف عميل</button></div>';
+      return html;
+    }
+    html += '<div class="card">' + db.clients.map(function (c) {
+      var cls = STATUS_CLASS[c.status] || '';
+      return '<button class="client" data-act="edit-client" data-id="' + c.id + '">' +
+        '<div class="client-top"><span class="client-name">' + esc(c.name) + '</span>' +
+        '<span class="pill ' + cls + '">' + esc(c.status || '—') + '</span></div>' +
+        '<div class="client-sub">' + esc([c.activity, c.group].filter(Boolean).join(' · ') || 'من غير نشاط مسجّل') + '</div>' +
+        '<div class="client-row">' +
+        '<span class="pill line">' + esc(pkgName(c)) + '</span>' +
+        (c.price ? '<span class="pill line">' + money(c.price) + ' ' + esc(cur()) + '</span>' : '') +
+        (c.startDate ? '<span class="pill line">من ' + esc(fmtShort(c.startDate)) + '</span>' : '') +
+        '</div></button>';
+    }).join('') + '</div>';
+    html += '<button class="btn ghost block" style="margin-top:16px" data-act="add-client">' + ICON.plus + ' أضف عميل</button>';
+    return html;
+  }
+
+  function screenPlans() {
+    if (!db.clients.length) {
+      return topbar('خطط العملاء', 'خطة كل عميل') +
+        '<div class="card empty"><div class="big">محتاج عميل الأول</div>' +
+        '<p>الخطة بتتعلق بعميل. أضف عميل من شاشة العملاء وبعدها ابنيله خطته.</p>' +
+        '<button class="btn" data-act="add-client">' + ICON.plus + ' أضف عميل</button></div>';
+    }
+    if (!ui.clientId || !clientById(ui.clientId)) ui.clientId = db.clients[0].id;
+    if (!ui.month) { var n = todayDate(); ui.month = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0'); }
+
+    var c = clientById(ui.clientId);
+    var mp = ui.month.split('-').map(Number), y = mp[0], m = mp[1] - 1;
+    var weeks = weeksOfMonth(y, m);
+
+    var html = topbar('خطط العملاء', pkgName(c) + (c.price ? ' · ' + money(c.price) + ' ' + cur() : ''));
+
+    html += '<div class="chips">' + db.clients.map(function (cl) {
+      return '<button class="chip' + (cl.id === ui.clientId ? ' on' : '') + '" data-act="pick-client" data-id="' + cl.id + '">' + esc(cl.name) + '</button>';
+    }).join('') + '</div>';
+
+    html += '<div class="picker">' +
+      '<button class="iconbtn" data-act="month-next" aria-label="الشهر اللي بعده">' + ICON.left + '</button>' +
+      '<div class="label">' + MONTHS[m] + ' ' + y + '</div>' +
+      '<button class="iconbtn" data-act="month-prev" aria-label="الشهر اللي فات">' + ICON.right + '</button></div>';
+
+    html += weeks.map(function (ws) {
+      var we = ymd(weekEnd(ws));
+      var mine = db.items.filter(function (i) { return i.clientId === c.id && i.date >= ws && i.date <= we; });
+      var done = mine.filter(function (i) { return i.done; }).length;
+      if (!mine.length && we < ymd(todayDate())) {
+        return '<div class="week-mini">' + esc(weekLabel(ws)) + ' · مفيش مهام</div>';
+      }
+      return '<div class="card weekcard">' +
+        '<div class="week-head"><b>' + esc(weekLabel(ws)) + '</b>' +
+        (mine.length ? '<span class="pill ' + (done === mine.length ? 'green' : '') + '">' + done + ' من ' + mine.length + '</span>' : '') + '</div>' +
+        (mine.length ? mine.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (it) { return taskRow(it, true); }).join('')
+          : '<div class="week-empty">مفيش مهام في الأسبوع ده.</div>') +
+        '<div class="week-foot"><button class="btn ghost block sm" data-act="add-item" data-week="' + ws + '" data-client="' + c.id + '">' + ICON.plus + ' أضف مهمة</button></div>' +
+        '</div>';
+    }).join('');
+    return html;
+  }
+
+  function weeksOfMonth(y, m) {
+    var first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
+    var s = startOfWeek(first), out = [];
+    while (s <= last) { out.push(ymd(s)); s = addDays(s, 7); }
+    return out;
+  }
+
+  function screenSettings() {
+    var html = topbar('الإعدادات', 'الباقات والنسخ الاحتياطي', { back: true });
+    html += '<div class="sec-title">الباقات</div><div class="card pad">' +
+      '<div class="pkg-head"><div class="name">اسم الباقة</div><div class="price">السعر (' + esc(cur()) + ')</div></div>' +
+      '<div id="pkgs">' +
+      db.settings.packages.map(function (p) {
+        return '<div class="pkg" data-pkg="' + p.id + '">' +
+          '<div class="name"><input class="input" data-pkg-name="' + p.id + '" value="' + esc(p.name) + '" aria-label="اسم الباقة">' +
+          (p.unconfirmed ? '<div class="hint">السعر ده محتاج تأكيد من كتالوجك.</div>' : '') + '</div>' +
+          '<div class="price"><input class="input" type="number" inputmode="numeric" data-pkg-price="' + p.id + '" value="' + esc(p.price) + '" aria-label="سعر الباقة"></div>' +
+          '</div>';
+      }).join('') + '</div>' +
+      '<button class="btn ghost block sm" data-act="add-package" style="margin-top:12px">' + ICON.plus + ' أضف باقة</button>' +
+      '<p class="note">أي تعديل هنا بيظهر في سجل العملاء على طول. الباقة اللي بتتغيّر هنا مش بتغيّر أسعار العملاء اللي اتسجلوا قبل كده.</p>' +
+      '<button class="btn block" data-act="save-packages" style="margin-top:12px">حفظ الباقات</button></div>';
+
+    html += '<div class="sec-title">النسخ الاحتياطي</div><div class="card pad">' +
+      '<p class="note" style="margin-top:0">البيانات محفوظة في المتصفح اللي بتفتح بيه النظام. لو مسحت بيانات المتصفح أو غيّرت الجهاز، بترجعها من الملف اللي بتصدّره هنا.</p>' +
+      '<button class="btn soft block" data-act="export" style="margin-top:12px">صدّر نسخة احتياطية (JSON)</button>' +
+      '<button class="btn ghost block" data-act="import" style="margin-top:10px">استورد نسخة</button>' +
+      '<input type="file" id="fileInput" accept="application/json,.json" hidden></div>';
+
+    html += '<div class="sec-title">تصفير</div><div class="card pad">' +
+      '<button class="btn danger block" data-act="reset">امسح كل البيانات</button>' +
+      '<p class="note">ده بيمسح العملاء والخطط من المتصفح ده. صدّر نسخة الأول لو محتاجها.</p></div>';
+
+    html += '<p class="note" style="text-align:center;margin-top:22px">الأسبوع من السبت للخميس، والجمعة يوم المراجعة.</p>';
+    return html;
+  }
+
+  /* ================= الرسم ================= */
+  var ROUTES = ['today', 'clients', 'plans', 'settings'];
+  function route() {
+    var h = (location.hash || '#today').replace('#', '');
+    return ROUTES.indexOf(h) > -1 ? h : 'today';
+  }
+
+  function renderNav() {
+    var r = route();
+    var items = [
+      { id: 'today', label: 'النهارده', icon: ICON.today },
+      { id: 'clients', label: 'العملاء', icon: ICON.clients },
+      { id: 'plans', label: 'الخطط', icon: ICON.plans }
+    ];
+    nav.innerHTML = items.map(function (it) {
+      return '<button data-act="go" data-route="' + it.id + '" class="' + (r === it.id ? 'active' : '') + '">' + it.icon + '<span>' + it.label + '</span></button>';
+    }).join('');
+    side.innerHTML = '<div class="brand">نظام كورنود<small>لوحة اليوم · العملاء · الخطط</small></div>' +
+      items.map(function (it) {
+        return '<button data-act="go" data-route="' + it.id + '" class="' + (r === it.id ? 'active' : '') + '">' + it.icon + '<span>' + it.label + '</span></button>';
+      }).join('') +
+      '<button data-act="settings" style="margin-top:auto">' + ICON.gear + '<span>الإعدادات</span></button>';
+  }
+
+  function render() {
+    var r = route();
+    renderNav();
+    main.innerHTML = r === 'clients' ? screenClients()
+      : r === 'plans' ? screenPlans()
+        : r === 'settings' ? screenSettings()
+          : screenToday();
+    window.scrollTo(0, 0);
+  }
+
+  /* ================= شيت ================= */
+  var sheet = $('#sheet'), form = $('#sheetForm'), sheetBody = $('#sheetBody');
+  var sheetOnDelete = null;
+
+  function fieldHTML(f) {
+    var id = 'f_' + f.name;
+    var label = '<label for="' + id + '">' + esc(f.label) + '</label>';
+    var common = 'id="' + id + '" name="' + f.name + '"' + (f.required ? ' required' : '') +
+      (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '');
+    if (f.type === 'select') {
+      return '<div class="field">' + label + '<div class="selwrap"><select class="input" ' + common + '>' +
+        f.options.map(function (o) {
+          return '<option value="' + esc(o.value) + '"' + (String(o.value) === String(f.value == null ? '' : f.value) ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+        }).join('') + '</select><svg class="chev" viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div></div>';
+    }
+    if (f.type === 'textarea') {
+      return '<div class="field">' + label + '<textarea class="input" ' + common + '>' + esc(f.value || '') + '</textarea></div>';
+    }
+    var type = f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text';
+    var extra = f.type === 'number' ? ' inputmode="numeric"' : '';
+    return '<div class="field">' + label + '<input class="input" type="' + type + '"' + extra + ' ' + common + ' value="' + esc(f.value == null ? '' : f.value) + '"></div>';
+  }
+
+  function openSheet(cfg) {
+    $('#sheetTitle').textContent = cfg.title || '';
+    var sub = $('#sheetSub');
+    sub.textContent = cfg.subtitle || '';
+    sub.hidden = !cfg.subtitle;
+    sheetBody.innerHTML = cfg.fields.map(fieldHTML).join('');
+    $('#sheetSave').textContent = cfg.saveLabel || 'حفظ';
+    sheetOnDelete = cfg.onDelete || null;
+    $('#sheetDelete').hidden = !cfg.onDelete;
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var vals = {};
+      cfg.fields.forEach(function (f) {
+        var el = form.elements[f.name];
+        vals[f.name] = el ? el.value.trim() : '';
+      });
+      var missing = cfg.fields.filter(function (f) { return f.required && !vals[f.name]; });
+      if (missing.length) { toast('اكتب ' + missing[0].label); var el = form.elements[missing[0].name]; if (el) el.focus(); return; }
+      if (cfg.onSubmit(vals) !== false) closeSheet();
+    };
+    $('#sheetDelete').onclick = function () {
+      if (sheetOnDelete && sheetOnDelete() !== false) closeSheet();
+    };
+    $('#sheetCancel').onclick = closeSheet;
+    if (cfg.onMount) cfg.onMount(form);
+    sheet.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+  function closeSheet() {
+    sheet.hidden = true;
+    document.body.style.overflow = '';
+    form.onsubmit = null;
+  }
+  sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
+
+  /* ================= توست ================= */
+  var toastEl = $('#toast'), toastTimer = null;
+  function toast(msg) {
+    toastEl.firstElementChild.textContent = msg;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2400);
+  }
+
+  /* ================= نماذج ================= */
+  function clientFields(c) {
+    var pkgOpts = db.settings.packages.map(function (p) { return { value: p.id, label: p.name + ' · ' + money(p.price) }; });
+    pkgOpts.push({ value: '', label: 'مشروع منفرد' });
+    return [
+      { name: 'name', label: 'الاسم', type: 'text', value: c ? c.name : '', required: true, placeholder: 'اسم صاحب المحل أو النشاط' },
+      { name: 'activity', label: 'النشاط', type: 'text', value: c ? c.activity : '', placeholder: 'مثال: محل أدوات منزلية' },
+      { name: 'group', label: 'المجموعة', type: 'select', value: c ? c.group : GROUPS[0], options: GROUPS.map(function (g) { return { value: g, label: g }; }) },
+      { name: 'packageId', label: 'الباقة', type: 'select', value: c ? (c.packageId || '') : db.settings.packages[0].id, options: pkgOpts },
+      { name: 'price', label: 'السعر الشهري', type: 'number', value: c ? c.price : db.settings.packages[0].price },
+      { name: 'startDate', label: 'تاريخ البداية', type: 'date', value: c ? (c.startDate || '') : ymd(todayDate()) },
+      { name: 'status', label: 'الحالة', type: 'select', value: c ? c.status : 'بروسبكت', options: STATUSES.map(function (s) { return { value: s, label: s }; }) },
+      { name: 'notes', label: 'ملاحظات', type: 'textarea', value: c ? c.notes : '', placeholder: 'أي حاجة تحب تفتكرها عنه' }
+    ];
+  }
+
+  function editClient(id) {
+    var c = id ? clientById(id) : null;
+    openSheet({
+      title: c ? 'تعديل عميل' : 'أضف عميل',
+      fields: clientFields(c),
+      saveLabel: c ? 'حفظ التعديل' : 'أضف',
+      onMount: function (f) {
+        var sel = f.elements['packageId'], price = f.elements['price'];
+        sel.addEventListener('change', function () {
+          for (var i = 0; i < db.settings.packages.length; i++) {
+            if (db.settings.packages[i].id === sel.value) price.value = db.settings.packages[i].price;
+          }
+        });
+      },
+      onSubmit: function (v) {
+        var data = {
+          name: v.name, activity: v.activity, group: v.group,
+          packageId: v.packageId || '', price: Number(v.price) || 0,
+          startDate: v.startDate, status: v.status, notes: v.notes
+        };
+        if (c) { Object.keys(data).forEach(function (k) { c[k] = data[k]; }); toast('اتحفظ'); }
+        else {
+          data.id = uid();
+          data.createdAt = new Date().toISOString();
+          db.clients.push(data);
+          ui.clientId = data.id;
+          toast('اتضاف ' + data.name);
+        }
+        save(); render();
+      },
+      onDelete: c ? function () {
+        var n = itemsOf(c.id).length;
+        if (!confirm('تحذف ' + c.name + '؟' + (n ? ' هتتحذف معاه ' + n + ' مهمة في خططه.' : ''))) return false;
+        db.clients = db.clients.filter(function (x) { return x.id !== c.id; });
+        db.items = db.items.filter(function (x) { return x.clientId !== c.id; });
+        if (ui.clientId === c.id) ui.clientId = db.clients.length ? db.clients[0].id : null;
+        save(); render(); toast('اتحذف');
+      } : null
+    });
+  }
+
+  function itemFields(it, opts) {
+    opts = opts || {};
+    var clientOpts = db.clients.map(function (c) { return { value: c.id, label: c.name }; });
+    var defaultClient = opts.clientId || (it ? it.clientId : (ui.clientId || (db.clients[0] && db.clients[0].id)));
+    var defaultDate = it ? it.date : (opts.date || ymd(todayDate()));
+    return [
+      { name: 'clientId', label: 'العميل', type: 'select', value: defaultClient, options: clientOpts, required: true },
+      { name: 'date', label: 'اليوم', type: 'date', value: defaultDate, required: true },
+      { name: 'task', label: 'المهمة', type: 'text', value: it ? it.task : '', required: true, placeholder: 'مثال: أكتب ٣ سكريبتات' },
+      { name: 'output', label: 'المخرج المتوقع', type: 'text', value: it ? it.output : '', placeholder: 'مثال: ٣ سكريبتات جاهزة للنشر' }
+    ];
+  }
+
+  function editItem(id, opts) {
+    if (!db.clients.length) { toast('أضف عميل الأول'); location.hash = '#clients'; return; }
+    var it = id ? db.items.filter(function (x) { return x.id === id; })[0] : null;
+    openSheet({
+      title: it ? 'تعديل مهمة' : 'أضف مهمة',
+      fields: itemFields(it, opts),
+      saveLabel: it ? 'حفظ التعديل' : 'أضف',
+      onSubmit: function (v) {
+        if (it) {
+          it.clientId = v.clientId; it.date = v.date; it.task = v.task; it.output = v.output;
+          toast('اتحفظ');
+        } else {
+          db.items.push({ id: uid(), clientId: v.clientId, date: v.date, task: v.task, output: v.output, done: false });
+          toast('اتضافت');
+        }
+        save(); render();
+      },
+      onDelete: it ? function () {
+        if (!confirm('تحذف المهمة دي؟')) return false;
+        db.items = db.items.filter(function (x) { return x.id !== it.id; });
+        save(); render(); toast('اتحذفت');
+      } : null
+    });
+  }
+
+  /* ================= أفعال ================= */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    var id = el.getAttribute('data-id');
+
+    if (act === 'go') { location.hash = '#' + el.getAttribute('data-route'); render(); return; }
+    if (act === 'settings') { location.hash = '#settings'; render(); return; }
+    if (act === 'back') { location.hash = '#today'; render(); return; }
+
+    if (act === 'toggle') {
+      var it = db.items.filter(function (x) { return x.id === id; })[0];
+      if (it) { it.done = !it.done; it.doneAt = it.done ? new Date().toISOString() : null; save(); render(); }
+      return;
+    }
+    if (act === 'edit-item') { editItem(id); return; }
+    if (act === 'add-item') {
+      editItem(null, { clientId: el.getAttribute('data-client') || undefined, date: el.getAttribute('data-week') || undefined });
+      return;
+    }
+    if (act === 'add-client') { editClient(null); return; }
+    if (act === 'edit-client') { editClient(id); return; }
+    if (act === 'pick-client') { ui.clientId = id; render(); return; }
+    if (act === 'open-summary') {
+      var d = $('#sumDetails');
+      if (d) { d.open = true; $('#summary').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      return;
+    }
+    if (act === 'month-prev' || act === 'month-next') {
+      var mp = ui.month.split('-').map(Number), y = mp[0], m = mp[1] - 1 + (act === 'month-next' ? 1 : -1);
+      var d2 = new Date(y, m, 1);
+      ui.month = d2.getFullYear() + '-' + String(d2.getMonth() + 1).padStart(2, '0');
+      render(); return;
+    }
+    if (act === 'add-package') {
+      db.settings.packages.push({ id: uid(), name: 'باقة جديدة', price: 0 });
+      save(); render(); return;
+    }
+    if (act === 'save-packages') {
+      var names = document.querySelectorAll('[data-pkg-name]');
+      for (var i = 0; i < names.length; i++) {
+        var pid = names[i].getAttribute('data-pkg-name');
+        var priceEl = document.querySelector('[data-pkg-price="' + pid + '"]');
+        for (var j = 0; j < db.settings.packages.length; j++) {
+          if (db.settings.packages[j].id === pid) {
+            db.settings.packages[j].name = names[i].value.trim() || db.settings.packages[j].name;
+            db.settings.packages[j].price = Number(priceEl.value) || 0;
+            delete db.settings.packages[j].unconfirmed;
+          }
+        }
+      }
+      save(); render(); toast('الباقات اتحفظت'); return;
+    }
+    if (act === 'export') { exportJSON(); return; }
+    if (act === 'import') { $('#fileInput').click(); return; }
+    if (act === 'reset') {
+      if (!confirm('ده هيمسح كل العملاء والخطط من المتصفح ده. متأكد؟')) return;
+      localStorage.removeItem(KEY);
+      db = defaults();
+      ui = { month: null, clientId: null };
+      render(); toast('اتمسح كله'); return;
+    }
+  });
+
+  /* استيراد */
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'fileInput') {
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var data = JSON.parse(reader.result);
+          if (!data || data.v !== 1 || !Array.isArray(data.clients) || !Array.isArray(data.items)) throw new Error('bad');
+          if (!confirm('هيتم استبدال البيانات الحالية بالملف ده. تكمل؟')) return;
+          db = data;
+          if (!db.settings || !db.settings.packages) db.settings = defaults().settings;
+          save();
+          ui = { month: null, clientId: null };
+          render(); toast('اتستورد');
+        } catch (err) { toast('الملف مش صالح'); }
+      };
+      reader.readAsText(f);
+      e.target.value = '';
+    }
+  });
+
+  function exportJSON() {
+    var blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'kornod-backup-' + ymd(todayDate()) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 600);
+    toast('اتنزلت النسخة');
+  }
+
+  window.addEventListener('hashchange', render);
+  render();
+})();
+
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
