@@ -317,7 +317,7 @@ textarea{min-height:84px;resize:vertical;line-height:1.55}
       var raw = JSON.parse(localStorage.getItem(KEY));
       if (raw && raw.v === 1) {
         var base = defaults();
-        base.settings = raw.settings && raw.settings.packages ? raw.settings : base.settings;
+        base.settings = (raw.settings && Array.isArray(raw.settings.packages) && raw.settings.packages.length) ? raw.settings : base.settings;
         base.clients = Array.isArray(raw.clients) ? raw.clients : [];
         base.items = Array.isArray(raw.items) ? raw.items : [];
         return base;
@@ -452,8 +452,16 @@ textarea{min-height:84px;resize:vertical;line-height:1.55}
     return rows.join('') || '<div class="sum-row"><span class="n">مفيش مهام متسجلة.</span></div>';
   }
 
+  function clientsLabel(n) {
+    if (!n) return 'سجل العملاء';
+    if (n === 1) return 'عميل واحد في السجل';
+    if (n === 2) return 'عميلين في السجل';
+    if (n <= 10) return n + ' عملاء في السجل';
+    return n + ' عميل في السجل';
+  }
+
   function screenClients() {
-    var html = topbar('العملاء', db.clients.length ? db.clients.length + ' عميل في السجل' : 'سجل العملاء');
+    var html = topbar('العملاء', clientsLabel(db.clients.length));
     if (!db.clients.length) {
       html += '<div class="card empty"><div class="big">مفيش عملاء لسه</div>' +
         '<p>أول ما تضيف عميل، هتقدر تسجّل باقته وسعره وتحط له خطة أسبوعية.</p>' +
@@ -637,9 +645,11 @@ textarea{min-height:84px;resize:vertical;line-height:1.55}
       if (sheetOnDelete && sheetOnDelete() !== false) closeSheet();
     };
     $('#sheetCancel').onclick = closeSheet;
-    if (cfg.onMount) cfg.onMount(form);
     sheet.hidden = false;
     document.body.style.overflow = 'hidden';
+    if (cfg.onMount) {
+      try { cfg.onMount(form); } catch (err) { console.error(err); }
+    }
   }
   function closeSheet() {
     sheet.hidden = true;
@@ -658,15 +668,23 @@ textarea{min-height:84px;resize:vertical;line-height:1.55}
   }
 
   /* ================= نماذج ================= */
+  function packages() {
+    if (!db.settings || !Array.isArray(db.settings.packages) || !db.settings.packages.length) {
+      db.settings = defaults().settings;
+    }
+    return db.settings.packages;
+  }
+
   function clientFields(c) {
-    var pkgOpts = db.settings.packages.map(function (p) { return { value: p.id, label: p.name + ' · ' + money(p.price) }; });
+    var pkgs = packages();
+    var pkgOpts = pkgs.map(function (p) { return { value: p.id, label: p.name + ' · ' + money(p.price) }; });
     pkgOpts.push({ value: '', label: 'مشروع منفرد' });
     return [
       { name: 'name', label: 'الاسم', type: 'text', value: c ? c.name : '', required: true, placeholder: 'اسم صاحب المحل أو النشاط' },
       { name: 'activity', label: 'النشاط', type: 'text', value: c ? c.activity : '', placeholder: 'مثال: محل أدوات منزلية' },
       { name: 'group', label: 'المجموعة', type: 'select', value: c ? c.group : GROUPS[0], options: GROUPS.map(function (g) { return { value: g, label: g }; }) },
-      { name: 'packageId', label: 'الباقة', type: 'select', value: c ? (c.packageId || '') : db.settings.packages[0].id, options: pkgOpts },
-      { name: 'price', label: 'السعر الشهري', type: 'number', value: c ? c.price : db.settings.packages[0].price },
+      { name: 'packageId', label: 'الباقة', type: 'select', value: c ? (c.packageId || '') : pkgs[0].id, options: pkgOpts },
+      { name: 'price', label: 'السعر الشهري', type: 'number', value: c ? c.price : pkgs[0].price },
       { name: 'startDate', label: 'تاريخ البداية', type: 'date', value: c ? (c.startDate || '') : ymd(todayDate()) },
       { name: 'status', label: 'الحالة', type: 'select', value: c ? c.status : 'بروسبكت', options: STATUSES.map(function (s) { return { value: s, label: s }; }) },
       { name: 'notes', label: 'ملاحظات', type: 'textarea', value: c ? c.notes : '', placeholder: 'أي حاجة تحب تفتكرها عنه' }
@@ -681,10 +699,14 @@ textarea{min-height:84px;resize:vertical;line-height:1.55}
       saveLabel: c ? 'حفظ التعديل' : 'أضف',
       onMount: function (f) {
         var sel = f.elements['packageId'], price = f.elements['price'];
+        if (!sel || !price) return;
         sel.addEventListener('change', function () {
-          for (var i = 0; i < db.settings.packages.length; i++) {
-            if (db.settings.packages[i].id === sel.value) price.value = db.settings.packages[i].price;
+          var found = false;
+          var list = packages();
+          for (var i = 0; i < list.length; i++) {
+            if (list[i].id === sel.value) { price.value = list[i].price; found = true; }
           }
+          if (!found) price.value = '';
         });
       },
       onSubmit: function (v) {
@@ -754,7 +776,11 @@ textarea{min-height:84px;resize:vertical;line-height:1.55}
 
   /* ================= أفعال ================= */
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-act]');
+    try {
+    var node = e.target;
+    if (node && node.nodeType === 3) node = node.parentElement;
+    if (!node || !node.closest) return;
+    var el = node.closest('[data-act]');
     if (!el) return;
     var act = el.getAttribute('data-act');
     var id = el.getAttribute('data-id');
@@ -815,6 +841,10 @@ textarea{min-height:84px;resize:vertical;line-height:1.55}
       ui = { month: null, clientId: null };
       render(); toast('اتمسح كله'); return;
     }
+    } catch (err) {
+      console.error(err);
+      toast('حصلت مشكلة، جرّب تاني');
+    }
   });
 
   /* استيراد */
@@ -829,7 +859,7 @@ textarea{min-height:84px;resize:vertical;line-height:1.55}
           if (!data || data.v !== 1 || !Array.isArray(data.clients) || !Array.isArray(data.items)) throw new Error('bad');
           if (!confirm('هيتم استبدال البيانات الحالية بالملف ده. تكمل؟')) return;
           db = data;
-          if (!db.settings || !db.settings.packages) db.settings = defaults().settings;
+          if (!db.settings || !Array.isArray(db.settings.packages) || !db.settings.packages.length) db.settings = defaults().settings;
           save();
           ui = { month: null, clientId: null };
           render(); toast('اتستورد');
