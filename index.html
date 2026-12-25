@@ -871,7 +871,15 @@ textarea{min-height:84px;resize:vertical;line-height:1.55}
   });
 
   function exportJSON() {
-    var blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+    var json = JSON.stringify(db, null, 2);
+    if (window.AndroidBridge && window.AndroidBridge.saveBackup) {
+      try {
+        window.AndroidBridge.saveBackup(json);
+        toast('اتحفظت النسخة في التنزيلات');
+        return;
+      } catch (e) { /* fall through to the browser download */ }
+    }
+    var blob = new Blob([json], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'kornod-backup-' + ymd(todayDate()) + '.json';
